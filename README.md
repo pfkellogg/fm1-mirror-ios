@@ -11,6 +11,14 @@ hard you hit the key, and the sound playing.
 The iOS sibling of [FM-1 Big Screen](https://github.com/pfkellogg/fm1-mirror) (Mac, Windows, Linux) and
 [FM-1 Big Screen + Spyglass](https://github.com/pfkellogg/fm1-mirror-spyglass-android) (Android), and the same messages.
 
+<p><img src="docs/ipad.png" alt="FM-1 Big Screen on an iPad" height="420"> <img src="docs/iphone.png" alt="FM-1 Big Screen on an iPhone" height="420"></p>
+
+One app for both iPad and iPhone.
+
+**Not on the App Store yet.** It's free and open source: you can put it on your own iPad or iPhone with a Mac and
+Xcode (see *Install it yourself, free*). Built and tested in Apple's simulator with a recording of a real FM-1; it
+hasn't been tried with a real FM-1 on a real iPad or iPhone yet, so tell us how it goes (open an issue).
+
 ## What you need
 
 - An FM-1 running a **Big Screen** firmware (see FM-1 Big Screen's README), or firmware built on Charles Vestal's fm1-base with its own mirror turned on (Polly, LOOM-8 and others), which the app understands too. The spyglass works with any firmware.
@@ -29,6 +37,20 @@ first one there is), the **look** (Color, Bright color, Yellow on black, White o
 (4 times bigger with Lanczos and a light sharpening: smooth, crisp letters) and **Spyglass** (shows or hides it). The
 spyglass follows the keyboard and the FM-1's own keys.
 
+## Install it yourself, free
+
+You need a Mac with Xcode (free from the Mac App Store), your free Apple ID, and a USB cable to your iPad or iPhone.
+
+1. Download the source from the [latest release](https://github.com/pfkellogg/fm1-mirror-ios/releases/latest) and unzip it.
+2. In Terminal, in that folder: `brew install xcodegen`, then `xcodegen generate`, then `open FM1Mirror.xcodeproj`.
+3. In Xcode: click the project, then **Signing & Capabilities**: pick your own Apple ID as the **Team**, and change
+   the **Bundle Identifier** to something of your own (for example `com.yourname.fm1-big-screen`).
+4. Plug in your iPad or iPhone, pick it at the top of Xcode, and press **Run** (▶). The first time, turn on
+   **Developer Mode** on the iPad or iPhone (Settings, Privacy & Security), and trust your Apple ID there
+   (Settings, General, VPN & Device Management).
+
+With a free Apple ID the app works for **7 days**; then press Run again to renew it.
+
 ## Building
 
     brew install xcodegen
@@ -42,4 +64,4 @@ pretend keyboard (virtual MIDI ports) so the whole CoreMIDI path runs, the keybo
 from the command line: `-look "Yellow on black"`. `tools/glyphs_to_swift.py` makes
 `Sources/StaffGlyphs.swift` (Noto Music outlines, SIL OFL) from the Android app's StaffGlyphs.java.
 
-Not yet in this version: the waveform, and installing Big Screen.
+Not yet in this version: Big Knobs and Key Lights (in the desktop and Android apps), the waveform, and installing Big Screen.

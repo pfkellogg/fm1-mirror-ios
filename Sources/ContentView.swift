@@ -95,31 +95,61 @@ struct ContentView: View {
 
     // ---- the bar
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    // iPad (and big iPhones in landscape): one row with words. iPhone upright: icons for Bluetooth, Keys and the look,
+    // and the status on its own line, so no word is ever squeezed letter by letter.
     private var bar: some View {
-        HStack(spacing: 10) {
-            Button { bluetooth = true } label: { Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right") }
-            Menu {
-                Picker("Keys", selection: $mirror.keysChoice) {
-                    Text("Auto (the first keyboard)").tag("auto")
-                    Text("Off").tag("off")
-                    ForEach(mirror.keyboards, id: \.self) { Text($0).tag($0) }
+        let compact = sizeClass == .compact
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: compact ? 14 : 10) {
+                Button { bluetooth = true } label: { Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right") }
+                    .labelStyle(BarLabel(iconOnly: compact))
+                Menu {
+                    Picker("Keys", selection: $mirror.keysChoice) {
+                        Text("Auto (the first keyboard)").tag("auto")
+                        Text("Off").tag("off")
+                        ForEach(mirror.keyboards, id: \.self) { Text($0).tag($0) }
+                    }
+                } label: { Label("Keys: " + (mirror.keyboard ?? "none"), systemImage: "pianokeys") }
+                    .labelStyle(BarLabel(iconOnly: compact))
+                Menu {
+                    Picker("Look", selection: $mirror.lookName) {
+                        ForEach(Codec.Look.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                    }
+                } label: { Label(mirror.look.rawValue, systemImage: "paintpalette") }
+                    .labelStyle(BarLabel(iconOnly: compact))
+                Toggle(isOn: $mirror.smooth) { Text("Smooth").lineLimit(1).fixedSize() }.toggleStyle(.button)
+                Toggle(isOn: $spyglassOn) { Text("Spyglass").lineLimit(1).fixedSize() }.toggleStyle(.button)
+                if !compact {
+                    Spacer(minLength: 4)
+                    statusText
                 }
-            } label: { Label("Keys: " + (mirror.keyboard ?? "none"), systemImage: "pianokeys").lineLimit(1) }
-            Menu {
-                Picker("Look", selection: $mirror.lookName) {
-                    ForEach(Codec.Look.allCases) { Text($0.rawValue).tag($0.rawValue) }
-                }
-            } label: { Label(mirror.look.rawValue, systemImage: "paintpalette").lineLimit(1).fixedSize() }
-            Toggle(isOn: $mirror.smooth) { Text("Smooth") }.toggleStyle(.button)
-            Toggle(isOn: $spyglassOn) { Text("Spyglass") }.toggleStyle(.button)
-            Spacer(minLength: 4)
-            Text(status).font(.callout.weight(.medium)).foregroundColor(.white.opacity(0.85)).lineLimit(1).truncationMode(.middle)
+            }
+            if compact { statusText }
         }
         .font(.body.weight(.semibold))
         .tint(Spyglass.brassLight)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(white: 0.11))
+    }
+
+    private var statusText: some View {
+        Text(status).font(.callout.weight(.medium)).foregroundColor(.white.opacity(0.85)).lineLimit(1).truncationMode(.middle)
+    }
+
+    /// The bar's labels: one line always; just the icon when the bar is narrow (the words stay for VoiceOver).
+    private struct BarLabel: LabelStyle {
+        let iconOnly: Bool
+        func makeBody(configuration: Configuration) -> some View {
+            if iconOnly {
+                configuration.icon.font(.title3).padding(.vertical, 2)
+            } else {
+                HStack(spacing: 6) { configuration.icon; configuration.title.lineLimit(1) }.fixedSize()
+            }
+        }
     }
 
     private var status: String {
