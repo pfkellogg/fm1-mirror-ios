@@ -65,3 +65,9 @@ from the command line: `-look "Yellow on black"`. `tools/glyphs_to_swift.py` mak
 `Sources/StaffGlyphs.swift` (Noto Music outlines, SIL OFL) from the Android app's StaffGlyphs.java.
 
 Not yet in this version: Big Knobs and Key Lights (in the desktop and Android apps), the waveform, and installing Big Screen.
+
+## License
+
+GPL-3.0 (see LICENSE), like the desktop and Android apps. Copyright (C) 2026 Patrick F. Kellogg (AIKellogg).
+If you build on this code, keep it under the GPL, keep this copyright notice and share your source.
+The music glyphs in `Sources/StaffGlyphs.swift` are outlines from Noto Music (SIL Open Font License).

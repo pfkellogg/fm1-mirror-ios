@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Patrick F. Kellogg (AIKellogg). FM-1 Big Screen for iPad and iPhone.
 import Foundation
 
 /// The FM-1's messages, the same as the Android app's Codec.java and the desktop app's src/screen.rs.

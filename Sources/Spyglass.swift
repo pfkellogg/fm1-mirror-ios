@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Patrick F. Kellogg (AIKellogg). FM-1 Big Screen for iPad and iPhone.
 import SwiftUI
 
 /// The spyglass: a round brass eyepiece with the note or chord played, the notes on a grand staff, how hard the key

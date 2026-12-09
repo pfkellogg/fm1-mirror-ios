@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Patrick F. Kellogg (AIKellogg). FM-1 Big Screen for iPad and iPhone.
 import Foundation
 
 /// The other FM-1 screen mirror: Charles Vestal's, in firmware built on fm1-base with `mirror = true` in its fm1.toml
