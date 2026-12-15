@@ -91,7 +91,8 @@ enum Codec {
             let luma = (0.299 * Double(r) + 0.587 * Double(g) + 0.114 * Double(b)) / 255
             let lit = Int(min(1, luma * 1.6) * 255)   // light text on black: anything not background at full strength
             switch self {
-            case .bright: return Look.lift(Look.bright(r), Look.bright(g), Look.bright(b))
+            // a near-black (PERF-1's graph fill 0,8,8, a faint grid) is background: kept, never lifted to grey
+            case .bright: return luma <= 0.06 ? Look.argb(r, g, b) : Look.lift(Look.bright(r), Look.bright(g), Look.bright(b))
             case .yellow: return Look.argb(lit, lit, 0)
             case .white: return Look.argb(lit, lit, lit)
             case .inverted: return Look.argb(255 - lit, 255 - lit, 255 - lit)
