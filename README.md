@@ -19,6 +19,10 @@ One app for both iPad and iPhone.
 Xcode (see *Install it yourself, free*). Built and tested in Apple's simulator with a recording of a real FM-1; it
 hasn't been tried with a real FM-1 on a real iPad or iPhone yet, so tell us how it goes (open an issue).
 
+## New in 1.1.1
+
+Finds the FM-1 every time: if MIDI wasn't ready when the app opened, the app used to never find the FM-1 or your keyboard until it was closed and opened again. Now it tries again every second.
+
 ## What you need
 
 - An FM-1 running a **Big Screen** firmware (see FM-1 Big Screen's README), or firmware built on Charles Vestal's fm1-base with its own mirror turned on (Polly, LOOM-8 0.13 to 0.18.2 and others; LOOM-8 0.19 and later has its mirror off), which the app understands too. The spyglass works with any firmware.
