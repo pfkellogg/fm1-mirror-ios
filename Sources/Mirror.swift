@@ -57,9 +57,22 @@ final class Mirror: ObservableObject {
     private var pairTimer: Timer?
 
     init() {
-        MIDIClientCreateWithBlock("FM-1 Big Screen" as CFString, &client) { [weak self] _ in
-            Task { @MainActor in self?.scan() }       // something was plugged in, paired or let go
+        connect()
+        scan()
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
         }
+        frameTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.frame() }
+        }
+    }
+
+    /// The MIDI connection. Made again every second while it failed: CoreMIDI can refuse the first try,
+    /// and before, the app then never found the FM-1 or the keys until it was restarted.
+    private func connect() {
+        guard MIDIClientCreateWithBlock("FM-1 Big Screen" as CFString, &client, { [weak self] _ in
+            Task { @MainActor in self?.scan() }       // something was plugged in, paired or let go
+        }) == noErr, client != 0 else { client = 0; return }
         let receiver = Receiver(), bridge = self.bridge
         MIDIOutputPortCreate(client, "to FM-1" as CFString, &outPort)
         bridge.outPort = outPort
@@ -69,13 +82,6 @@ final class Mirror: ObservableObject {
             let parsed = fromKeys ? Receiver.notes(list) : receiver.parse(list)
             if parsed.sysex.isEmpty && parsed.notes.isEmpty { return }
             Task { @MainActor [weak self] in self?.take(parsed) }
-        }
-        scan()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
-        }
-        frameTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.frame() }
         }
     }
 
@@ -177,6 +183,7 @@ final class Mirror: ObservableObject {
 
     /// Once a second: hello (the first one asks for the whole screen), and the firmware's name once.
     private func tick() {
+        if client == 0 { connect(); if client != 0 { scan() } }
         guard !destinations.isEmpty else { return }
         send(helloCount == 0 ? Codec.helloAll : Codec.hello)
         // Charles Vestal's mirror: asked at 1, 5 and 6 s (clear of the name question); once it answers, kept on
