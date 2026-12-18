@@ -113,7 +113,13 @@ struct ContentView: View {
                         Text("Off").tag("off")
                         ForEach(mirror.keyboards, id: \.self) { Text($0).tag($0) }
                     }
-                } label: { Label("Keys: " + (mirror.keyboard ?? "none"), systemImage: "pianokeys") }
+                    Picker("Plays FM-1 track", selection: $mirror.trackChannel) {
+                        Text("Track 1").tag(1)
+                        Text("Track 2").tag(2)
+                        Text("Track 3").tag(3)
+                        Text("Drums").tag(10)
+                    }
+                } label: { Label("Keys: " + (mirror.keyboard.map { $0 + " · " + (mirror.trackChannel == 10 ? "Dr" : "\(mirror.trackChannel)") } ?? "none"), systemImage: "pianokeys") }
                     .labelStyle(BarLabel(iconOnly: compact))
                 Menu {
                     Picker("Look", selection: $mirror.lookName) {

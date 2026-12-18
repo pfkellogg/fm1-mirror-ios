@@ -29,6 +29,8 @@ final class Mirror: ObservableObject {
     @AppStorage("smooth") var smooth = true { didSet { redraw() } }
     /// The keyboard that plays the FM-1 through this app: "auto" (the first that isn't an FM-1), "off", or its name.
     @AppStorage("keys") var keysChoice = "auto" { didSet { scan(force: true) } }
+    /// The FM-1 track the keyboard plays: its MIDI channel (on SLOOP channel 1, 2, 3 = tracks 1, 2, 3; 10 = the drums).
+    @AppStorage("track") var trackChannel = 1 { didSet { bridge.setChannel(trackChannel) } }
     /// Keyboards (MIDI sources that aren't an FM-1) and the one playing it now.
     @Published private(set) var keyboards: [String] = []
     @Published private(set) var keyboard: String?
@@ -126,6 +128,7 @@ final class Mirror: ObservableObject {
             if Codec.isFm1(Mirror.name(e)) { dst.append(e) }
         }
         bridge.setTargets(dst)
+        bridge.setChannel(trackChannel)
         #if DEBUG
         print("scan: \(MIDIGetNumberOfSources()) sources, \(MIDIGetNumberOfDestinations()) destinations; FM-1:",
               src.count, dst.count, found)
@@ -306,21 +309,23 @@ final class Mirror: ObservableObject {
     }
 }
 
-/// The keyboard to the FM-1: its notes and controls (MIDI 1.0 channel voice messages), on channel 1, where the FM-1
-/// listens, whatever channel the keyboard sends on. Runs on CoreMIDI's thread, so nothing waits on the screen.
+/// The keyboard to the FM-1: its notes and controls (MIDI 1.0 channel voice messages), on the channel of the FM-1 track
+/// it plays (1 unless picked: on SLOOP 1, 2, 3 = tracks 1, 2, 3, 10 = drums), whatever channel the keyboard sends on. Runs on CoreMIDI's thread, so nothing waits on the screen.
 final class Bridge: @unchecked Sendable {
     private let lock = NSLock()
     private var targets: [MIDIEndpointRef] = []
+    private var channel: UInt32 = 0                                   // 0-based: 0 = channel 1
     var outPort = MIDIPortRef()
 
     func setTargets(_ t: [MIDIEndpointRef]) { lock.lock(); targets = t; lock.unlock() }
+    func setChannel(_ c: Int) { lock.lock(); channel = UInt32(max(1, min(16, c)) - 1); lock.unlock() }
 
     func forward(_ list: UnsafePointer<MIDIEventList>) {
-        lock.lock(); let t = targets; lock.unlock()
+        lock.lock(); let t = targets, ch = channel; lock.unlock()
         guard !t.isEmpty else { return }
         var words: [UInt32] = []
         Receiver.eachWord(list) { w in
-            if w >> 28 == 0x2 { words.append(w & 0xFFF0_FFFF) }     // channel voice: channel 1 (its low nibble 0)
+            if w >> 28 == 0x2 { words.append((w & 0xFFF0_FFFF) | (ch << 16)) }   // channel voice: the track's channel
         }
         guard !words.isEmpty else { return }
         var i = 0

@@ -32,8 +32,8 @@ hasn't been tried with a real FM-1 on a real iPad or iPhone yet, so tell us how 
 ## Using it
 
 The screen and the spyglass sit side by side (landscape) or one above the other (portrait). The bar has
-**Bluetooth**, **Keys** (a USB keyboard that plays the FM-1 through the iPad or iPhone, on channel 1: Auto takes the
-first one there is), the **look** (Color, Bright color, Yellow on black, White on black, Black on white), **Smooth**
+**Bluetooth**, **Keys** (a USB keyboard that plays the FM-1 through the iPad or iPhone, Auto takes the
+first one there is; **Plays FM-1 track** picks Track 1, 2, 3 or Drums: on SLOOP that's channel 1, 2, 3 or 10, new in 1.1.0), the **look** (Color, Bright color, Yellow on black, White on black, Black on white), **Smooth**
 (4 times bigger with Lanczos and a light sharpening: smooth, crisp letters) and **Spyglass** (shows or hides it). The
 spyglass follows the keyboard and the FM-1's own keys.
 
