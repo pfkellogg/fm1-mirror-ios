@@ -19,6 +19,16 @@ One app for both iPad and iPhone.
 Xcode (see *Install it yourself, free*). Built and tested in Apple's simulator with a recording of a real FM-1; it
 hasn't been tried with a real FM-1 on a real iPad or iPhone yet, so tell us how it goes (open an issue).
 
+## New in 1.2.0
+
+Three things from the Mac, Windows and Linux app (1.3.69), now on iPad and iPhone too:
+
+- **Keys follow the track you pick on the FM-1.** On SLOOP and the rest of the Felucca family (Felucca, Skiff, JIANT...), **Plays FM-1 track** now starts on **Selected track (follows the FM-1)**: your keyboard plays whichever track is selected on the FM-1 itself (it sends on channel 16, which those firmwares give to the selected track: GLO > MIDI > OTHER). Other firmware: channel 1, as before. Track 1, 2, 3 and Drums are still there.
+- **Sampler** (the new button in the bar): 16 big pads, full screen over the app (the FM-1's screen never shrinks; Close brings it back). Each pad plays One-shot, Loop (in time with the tempo, starting on the bar), Slice (cut into equal pieces) or Keys (up and down the keyboard). A factory kit made in the app (drums, bass, stab, pad, a loop and its slices), 16 steps x 4 patterns (A to D, they change at the end of the bar) with swing, accents and step recording, a mixer (level, pan, mute, solo, echo and room for each pad), a ping-pong echo, a room, a click. **Record & Kit** records the FM-1's USB sound into a pad (free, or 1, 2 or 4 bars as a loop), and **Auto-sample** plays the FM-1's selected track note by note and records each note into a Keys pad, so that pad plays the FM-1's sound up and down your keyboard. The FM-1's keys and your keyboard play the selected pad (or C2 to D#3 play the 16 pads). The kit is kept for next time; your sounds are in the Files app (On My iPad > FM-1 Big Screen > Sampler > sounds): put WAV files there, or **Load a sound...**
+- **Leslie** (the fan button): the FM-1's sound through a spinning speaker, the 1960s organ sound. Highs in a spinning horn, lows in a spinning drum, two microphones; **Slow / Fast**, the heavy drum catching up a few seconds after the horn; **Drive**, **Level**, **Width**, all remembered. It plays on the iPad's or iPhone's sound. Best heard alone: the FM-1's own output stays dry (plain) and hides the spin, so turn the FM-1's own output down.
+
+Recording, Auto-sample and the Leslie need the FM-1's sound, which comes in over the **USB cable** (Bluetooth carries no sound); the app asks once to hear sound inputs. When the iPad or iPhone can't hear the FM-1, it says so and everything else keeps working. Built and tested in Apple's simulator (the sound engines have tests); not yet tried with a real FM-1 on a real iPad or iPhone.
+
 ## New in 1.1.1
 
 Finds the FM-1 every time: if MIDI wasn't ready when the app opened, the app used to never find the FM-1 or your keyboard until it was closed and opened again. Now it tries again every second.
@@ -37,7 +47,7 @@ Finds the FM-1 every time: if MIDI wasn't ready when the app opened, the app use
 
 The screen and the spyglass sit side by side (landscape) or one above the other (portrait). The bar has
 **Bluetooth**, **Keys** (a USB keyboard that plays the FM-1 through the iPad or iPhone, Auto takes the
-first one there is; **Plays FM-1 track** picks Track 1, 2, 3 or Drums: on SLOOP that's channel 1, 2, 3 or 10, new in 1.1.0), the **look** (Color, Bright color, Yellow on black, White on black, Black on white), **Smooth**
+first one there is; **Plays FM-1 track** picks the track selected on the FM-1 (new in 1.2.0), or Track 1, 2, 3 or Drums: on SLOOP that's channel 1, 2, 3 or 10, new in 1.1.0), **Sampler** and **Leslie** (new in 1.2.0), the **look** (Color, Bright color, Yellow on black, White on black, Black on white), **Smooth**
 (4 times bigger with Lanczos and a light sharpening: smooth, crisp letters) and **Spyglass** (shows or hides it). The
 spyglass follows the keyboard and the FM-1's own keys.
 
@@ -61,7 +71,9 @@ With a free Apple ID the app works for **7 days**; then press Run again to renew
     xcodegen generate
     open FM1Mirror.xcodeproj
 
-`project.yml` is the project; `Sources/` the app (SwiftUI, CoreMIDI). The simulator can't see USB or Bluetooth MIDI
+`project.yml` is the project; `Sources/` the app (SwiftUI, CoreMIDI, AVAudioEngine for the Sampler and the Leslie);
+`Tests/` the sound engines' tests (`xcodebuild test -scheme FM1Mirror -destination 'platform=iOS Simulator,name=iPhone 17'`).
+Test builds open the Sampler at once with `-sampler` (`-sampler-play` starts the steps, `-sampler-tab Steps` picks a section). The simulator can't see USB or Bluetooth MIDI
 devices, so test builds have two demos with a recording of a real FM-1 (Erik37 + Big Screen,
 `Resources/Demo/erik37.syx`): `-demo` plays it straight into the mirror; `-demo-midi` makes a pretend FM-1 and a
 pretend keyboard (virtual MIDI ports) so the whole CoreMIDI path runs, the keyboard bridge too. A look can be set
