@@ -3,6 +3,9 @@
 <plist version="1.0">
 <dict>
 	<!-- Test builds only: lets Demo.swift make a pretend FM-1 (virtual MIDI ports need it on iOS). -->
+	<!-- As Info.plist: the Sampler's folder shows in the Files app. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

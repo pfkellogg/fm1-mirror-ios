@@ -22,6 +22,9 @@ struct ContentView: View {
     @EnvironmentObject var mirror: Mirror
     @AppStorage("spyglass") private var spyglassOn = true
     @State private var bluetooth = false
+    @State private var sampler = false
+    @State private var leslie = false
+    @ObservedObject private var hub = AudioHub.shared
 
     var body: some View {
         GeometryReader { g in
@@ -41,10 +44,13 @@ struct ContentView: View {
             .background(Color.black.ignoresSafeArea())
         }
         .sheet(isPresented: $bluetooth) { BluetoothPicker().ignoresSafeArea() }
+        // the Sampler: full screen over the app, so the FM-1's screen never shrinks for it
+        .fullScreenCover(isPresented: $sampler) { SamplerView().environmentObject(mirror) }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true      // a screen to look at: don't dim it
             #if DEBUG
             Demo.start(mirror)
+            if ProcessInfo.processInfo.arguments.contains("-sampler") { sampler = true }   // test builds: open it at once
             #endif
         }
     }
@@ -99,49 +105,75 @@ struct ContentView: View {
 
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    // iPad (and big iPhones in landscape): one row with words. iPhone upright: icons for Bluetooth, Keys and the look,
-    // and the status on its own line, so no word is ever squeezed letter by letter.
+    // iPad (and big iPhones in landscape): one row with words. iPhone upright: icons for Bluetooth, Keys, the look, the
+    // Sampler and the Leslie, and the status on its own line, so no word is ever squeezed letter by letter. Too narrow
+    // still: icons only, then a row that scrolls sideways (the bar never grows taller: the FM-1's screen keeps its room).
     private var bar: some View {
         let compact = sizeClass == .compact
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: compact ? 14 : 10) {
-                Button { bluetooth = true } label: { Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right") }
-                    .labelStyle(BarLabel(iconOnly: compact))
-                Menu {
-                    Picker("Keys", selection: $mirror.keysChoice) {
-                        Text("Auto (the first keyboard)").tag("auto")
-                        Text("Off").tag("off")
-                        ForEach(mirror.keyboards, id: \.self) { Text($0).tag($0) }
-                    }
-                    Picker("Plays FM-1 track", selection: $mirror.trackChannel) {
-                        Text("Track 1").tag(1)
-                        Text("Track 2").tag(2)
-                        Text("Track 3").tag(3)
-                        Text("Drums").tag(10)
-                    }
-                } label: { Label("Keys: " + (mirror.keyboard.map { $0 + " · " + (mirror.trackChannel == 10 ? "Dr" : "\(mirror.trackChannel)") } ?? "none"), systemImage: "pianokeys") }
-                    .labelStyle(BarLabel(iconOnly: compact))
-                Menu {
-                    Picker("Look", selection: $mirror.lookName) {
-                        ForEach(Codec.Look.allCases) { Text($0.rawValue).tag($0.rawValue) }
-                    }
-                } label: { Label(mirror.look.rawValue, systemImage: "paintpalette") }
-                    .labelStyle(BarLabel(iconOnly: compact))
-                Toggle(isOn: $mirror.smooth) { Text("Smooth").lineLimit(1).fixedSize() }.toggleStyle(.button)
-                Toggle(isOn: $spyglassOn) { Text("Spyglass").lineLimit(1).fixedSize() }.toggleStyle(.button)
-                if !compact {
-                    Spacer(minLength: 4)
-                    statusText
-                }
+            ViewThatFits(in: .horizontal) {
+                barRow(icons: compact, status: !compact)
+                barRow(icons: true, status: !compact)
+                ScrollView(.horizontal, showsIndicators: false) { barRow(icons: true, status: false) }
             }
             if compact { statusText }
         }
+        .popover(isPresented: $leslie) { LesliePanel().presentationCompactAdaptation(.sheet) }
         .font(.body.weight(.semibold))
         .tint(Spyglass.brassLight)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(white: 0.11))
+    }
+
+    private func barRow(icons: Bool, status: Bool) -> some View {
+        HStack(spacing: icons ? 14 : 10) {
+            Button { bluetooth = true } label: { Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right") }
+                .labelStyle(BarLabel(iconOnly: icons))
+            Menu {
+                Picker("Keys", selection: $mirror.keysChoice) {
+                    Text("Auto (the first keyboard)").tag("auto")
+                    Text("Off").tag("off")
+                    ForEach(mirror.keyboards, id: \.self) { Text($0).tag($0) }
+                }
+                Picker("Plays FM-1 track", selection: $mirror.trackChannel) {
+                    Text("Selected track (follows the FM-1)").tag(TrackFollow.selected)
+                    Text("Track 1").tag(1)
+                    Text("Track 2").tag(2)
+                    Text("Track 3").tag(3)
+                    Text("Drums").tag(10)
+                }
+            } label: { Label("Keys: " + (mirror.keyboard.map { $0 + " · " + trackShort } ?? "none"), systemImage: "pianokeys") }
+                .labelStyle(BarLabel(iconOnly: icons))
+            Menu {
+                Picker("Look", selection: $mirror.lookName) {
+                    ForEach(Codec.Look.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                }
+            } label: { Label(mirror.look.rawValue, systemImage: "paintpalette") }
+                .labelStyle(BarLabel(iconOnly: icons))
+            Button { sampler = true } label: { Label("Sampler", systemImage: "square.grid.4x3.fill") }
+                .labelStyle(BarLabel(iconOnly: icons))
+                .accessibilityHint("16 pads, steps, loops, and recording the FM-1, full screen")
+            Button { leslie = true } label: { Label(hub.leslieOn ? "Leslie on" : "Leslie", systemImage: "fan.fill") }
+                .labelStyle(BarLabel(iconOnly: icons))
+                .foregroundColor(hub.leslieOn ? .orange : nil)
+            Toggle(isOn: $mirror.smooth) { Text("Smooth").lineLimit(1).fixedSize() }.toggleStyle(.button)
+            Toggle(isOn: $spyglassOn) { Text("Spyglass").lineLimit(1).fixedSize() }.toggleStyle(.button)
+            if status {
+                Spacer(minLength: 4)
+                statusText
+            }
+        }
+    }
+
+    /// The track the keyboard plays, short: "Sel" (the one selected on the FM-1), 1, 2, 3 or "Dr".
+    private var trackShort: String {
+        switch mirror.trackChannel {
+        case TrackFollow.selected: return "Sel"
+        case 10: return "Dr"
+        default: return "\(mirror.trackChannel)"
+        }
     }
 
     private var statusText: some View {

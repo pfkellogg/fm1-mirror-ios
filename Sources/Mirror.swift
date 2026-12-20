@@ -29,8 +29,12 @@ final class Mirror: ObservableObject {
     @AppStorage("smooth") var smooth = true { didSet { redraw() } }
     /// The keyboard that plays the FM-1 through this app: "auto" (the first that isn't an FM-1), "off", or its name.
     @AppStorage("keys") var keysChoice = "auto" { didSet { scan(force: true) } }
-    /// The FM-1 track the keyboard plays: its MIDI channel (on SLOOP channel 1, 2, 3 = tracks 1, 2, 3; 10 = the drums).
-    @AppStorage("track") var trackChannel = 1 { didSet { bridge.setChannel(trackChannel) } }
+    /// The FM-1 track the keyboard plays: 0 = the track selected on the FM-1 (new in 1.2.0: channel 16 on SLOOP and
+    /// the rest of the Felucca family, channel 1 on other firmware, see TrackFollow), or its MIDI channel (on SLOOP
+    /// channel 1, 2, 3 = tracks 1, 2, 3; 10 = the drums).
+    @AppStorage("track") var trackChannel = TrackFollow.selected { didSet { followTrack() } }
+    /// The firmware answered as one of the Felucca family (SLOOP, Felucca, Skiff, JIANT…).
+    @Published private(set) var felucca = false
     /// Keyboards (MIDI sources that aren't an FM-1) and the one playing it now.
     @Published private(set) var keyboards: [String] = []
     @Published private(set) var keyboard: String?
@@ -43,7 +47,8 @@ final class Mirror: ObservableObject {
     private var outPort = MIDIPortRef()
     private var sources: [MIDIEndpointRef] = []
     private var keysSource: MIDIEndpointRef = 0
-    private let bridge = Bridge()
+    /// The keyboard's way to the FM-1 (and the Sampler's Auto-sample notes): safe from any thread.
+    let bridge = Bridge()
     private var destinations: [MIDIEndpointRef] = []
     private var portName = ""
     private var helloCount = 0
@@ -79,6 +84,11 @@ final class Mirror: ObservableObject {
         MIDIInputPortCreateWithProtocol(client, "from FM-1 and the keys" as CFString, ._1_0, &inPort) { list, refCon in
             let fromKeys = refCon == Mirror.keysTag
             if fromKeys { bridge.forward(list) }            // straight on to the FM-1, on CoreMIDI's thread
+            Receiver.eachWord(list) { w in                  // and the Sampler's pads, while it's open
+                guard w >> 28 == 0x2 else { return }
+                let status = UInt8((w >> 16) & 0xFF)
+                if status & 0xE0 == 0x80 { AudioCore.shared.midi(status: status, note: Int((w >> 8) & 0x7F), velocity: Int(w & 0x7F)) }
+            }
             let parsed = fromKeys ? Receiver.notes(list) : receiver.parse(list)
             if parsed.sysex.isEmpty && parsed.notes.isEmpty { return }
             Task { @MainActor [weak self] in self?.take(parsed) }
@@ -134,7 +144,7 @@ final class Mirror: ObservableObject {
             if Codec.isFm1(Mirror.name(e)) { dst.append(e) }
         }
         bridge.setTargets(dst)
-        bridge.setChannel(trackChannel)
+        followTrack()
         #if DEBUG
         print("scan: \(MIDIGetNumberOfSources()) sources, \(MIDIGetNumberOfDestinations()) destinations; FM-1:",
               src.count, dst.count, found)
@@ -154,6 +164,8 @@ final class Mirror: ObservableObject {
         if src.isEmpty || dst.isEmpty {
             state = .noFm1
             firmware = nil
+            felucca = false
+            followTrack()
             sound = nil
         } else {
             state = .waiting(found)
@@ -197,6 +209,15 @@ final class Mirror: ObservableObject {
         if !asked { asked = true; send(Codec.askInfo) }
     }
 
+    /// The keyboard's channel: the track picked, or (Selected track) the one selected on the FM-1.
+    private func followTrack() {
+        bridge.setChannel(TrackFollow.channel(choice: trackChannel, felucca: felucca))
+    }
+
+    /// The channel the FM-1's selected track listens on, 0-based (Auto-sample plays it): 15 on the Felucca family.
+    var selectedTrackChannel: UInt8 { felucca ? 15 : 0 }
+    var hasFm1: Bool { state != .noFm1 }
+
     // ---- what comes in
 
     private func take(_ p: Receiver.Parsed) {
@@ -215,6 +236,8 @@ final class Mirror: ObservableObject {
                 sound = s.isEmpty ? nil : s
             } else if let info = Codec.firmwareInfo(m) {
                 firmware = Codec.firmwareName(info)
+                felucca = TrackFollow.isFelucca(info: info)
+                followTrack()
             }
         }
         for (note, velocity) in p.notes {
@@ -326,6 +349,18 @@ final class Bridge: @unchecked Sendable {
 
     func setTargets(_ t: [MIDIEndpointRef]) { lock.lock(); targets = t; lock.unlock() }
     func setChannel(_ c: Int) { lock.lock(); channel = UInt32(max(1, min(16, c)) - 1); lock.unlock() }
+
+    /// One channel message (note on / off, a control) to the FM-1, as it is (the Sampler's Auto-sample).
+    func send(_ m: [UInt8]) {
+        lock.lock(); let t = targets; lock.unlock()
+        guard !t.isEmpty, m.count >= 2, m[0] >= 0x80, m[0] < 0xF0 else { return }
+        let word = 0x2000_0000 | UInt32(m[0]) << 16 | UInt32(m[1] & 0x7F) << 8 | UInt32(m.count > 2 ? m[2] & 0x7F : 0)
+        var w = word
+        var out = MIDIEventList()
+        let packet = MIDIEventListInit(&out, ._1_0)
+        _ = MIDIEventListAdd(&out, MemoryLayout<MIDIEventList>.size, packet, 0, 1, &w)
+        for d in t { MIDISendEventList(outPort, d, &out) }
+    }
 
     func forward(_ list: UnsafePointer<MIDIEventList>) {
         lock.lock(); let t = targets, ch = channel; lock.unlock()

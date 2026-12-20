@@ -7,8 +7,8 @@ settings:
   base:
     DEVELOPMENT_TEAM: APAU384J52
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1.1"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "4"
 targets:
   FM1Mirror:
     type: application
@@ -16,7 +16,7 @@ targets:
     sources:
       - Sources
       - path: Resources
-        excludes: ["Debug-Info.plist"]
+        excludes: ["Debug-Info.plist", "Info.plist"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pfkellogg.fm1-mirror-ios
@@ -26,6 +26,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "FM-1 Big Screen"
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "FM-1 Big Screen listens to the FM-1's USB sound to record it into the Sampler and to play it through the Leslie."
+        INFOPLIST_FILE: Resources/Info.plist   # UIFileSharingEnabled (no INFOPLIST_KEY_ for it)
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "FM-1 Big Screen connects to the M-VAVE FM-1 over Bluetooth MIDI to show its screen."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
@@ -35,3 +38,20 @@ targets:
       configs:
         Debug:
           INFOPLIST_FILE: Resources/Debug-Info.plist   # merged with the generated one: background audio for Demo.swift
+    scheme:
+      testTargets:
+        - FM1MirrorTests
+  # The sound engines' tests (Sampler, Leslie, the keys' track): pure Swift, no app needed to run them.
+  FM1MirrorTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - Sources/SamplerEngine.swift
+      - Sources/Leslie.swift
+      - Sources/TrackFollow.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pfkellogg.fm1-mirror-ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
