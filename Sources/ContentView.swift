@@ -75,7 +75,12 @@ struct ContentView: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .overlay(alignment: .topLeading) { if mirror.overWifi { WifiLamp().padding(6) } }
+        // the Wi-Fi lamp in the black beside the screen (as on Android), not over its first letters: at its left when
+        // there's room there (iPad, landscape), else just above its top left corner (iPhone upright)
+        .overlay { if mirror.overWifi { GeometryReader { g in
+            let side = g.frame(in: .global).minX >= 52
+            WifiLamp().position(x: side ? -26 : 22, y: side ? 24 : -26)
+        } } }
         .layoutPriority(1)
     }
 

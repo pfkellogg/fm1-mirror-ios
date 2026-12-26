@@ -127,7 +127,7 @@ struct PairBox: View {
     }
 }
 
-/// The FM-1 comes over Wi-Fi: a round green light at the screen's top left, marked Wi-Fi.
+/// The FM-1 comes over Wi-Fi: a round green light beside the screen (ContentView places it), marked Wi-Fi.
 struct WifiLamp: View {
     static let green = Color(red: 0.16, green: 0.9, blue: 0.31)
 
