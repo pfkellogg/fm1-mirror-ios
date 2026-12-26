@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Joining the FM-1's Wi-Fi from the app (WifiJoin, NEHotspotConfiguration). Only with a paid Apple Developer
+	     account: a free Apple ID can't sign it. Off unless WIFI_JOIN_ENTITLEMENTS points here (project.yml). -->
+	<key>com.apple.developer.networking.HotspotConfiguration</key>
+	<true/>
+</dict>
+</plist>

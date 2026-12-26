@@ -169,6 +169,9 @@ struct SysexAssembler {
     private var part: [UInt8] = []
     private var inside = false
 
+    /// Drops what was being put together (Wi-Fi: datagrams lost in the middle of it).
+    mutating func reset() { part = []; inside = false }
+
     mutating func feed(_ bytes: [UInt8], _ sink: ([UInt8]) -> Void) {
         for b in bytes {
             if b == 0xF0 {

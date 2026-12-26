@@ -22,6 +22,7 @@ struct ContentView: View {
     @EnvironmentObject var mirror: Mirror
     @AppStorage("spyglass") private var spyglassOn = true
     @State private var bluetooth = false
+    @State private var wifiBox = false
     @State private var sampler = false
     @State private var leslie = false
     @ObservedObject private var hub = AudioHub.shared
@@ -44,6 +45,10 @@ struct ContentView: View {
             .background(Color.black.ignoresSafeArea())
         }
         .sheet(isPresented: $bluetooth) { BluetoothPicker().ignoresSafeArea() }
+        .sheet(isPresented: $wifiBox) { WifiBox().environmentObject(mirror) }
+        .sheet(isPresented: Binding(get: { mirror.pairShown && !wifiBox }, set: { if !$0 { mirror.pairShown = false } })) {
+            PairBox().environmentObject(mirror).interactiveDismissDisabled()
+        }
         // the Sampler: full screen over the app, so the FM-1's screen never shrinks for it
         .fullScreenCover(isPresented: $sampler) { SamplerView().environmentObject(mirror) }
         .onAppear {
@@ -70,6 +75,7 @@ struct ContentView: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
+        .overlay(alignment: .topLeading) { if mirror.overWifi { WifiLamp().padding(6) } }
         .layoutPriority(1)
     }
 
@@ -80,8 +86,21 @@ struct ContentView: View {
                 Text("No FM-1 yet").font(.largeTitle.bold()).foregroundColor(Spyglass.brassLight)
                 Text("Plug the FM-1 in with its USB cable (an iPad with Lightning needs Apple's USB 3 Camera Adapter), or connect it over Bluetooth.")
                     .multilineTextAlignment(.center)
-                Button { bluetooth = true } label: { Label("Bluetooth…", systemImage: "dot.radiowaves.left.and.right") }
-                    .buttonStyle(.borderedProminent).tint(Spyglass.brass)
+                Text("Or over Wi-Fi, if its firmware has it: hold PLAY on the FM-1 for 2 seconds, and it shows its network name and password on its screen.")
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 14) {
+                    Button { bluetooth = true } label: { Label("Bluetooth…", systemImage: "dot.radiowaves.left.and.right") }
+                    Button { wifiBox = true } label: { Label("Wi-Fi…", systemImage: "wifi") }
+                }
+                .buttonStyle(.borderedProminent).tint(Spyglass.brass)
+            case .waiting where mirror.wifi != nil && mirror.pairAsk:
+                Text("Hold PLAY on the FM-1 for 2 seconds").font(.largeTitle.bold()).foregroundColor(Spyglass.brassLight)
+                    .multilineTextAlignment(.center)
+                Text("That lets this \(UIDevice.current.model) in over Wi-Fi. Or type the code the FM-1 shows: tap Wi-Fi: code.")
+                    .multilineTextAlignment(.center)
+            case .waiting where mirror.wifi != nil:
+                Text("FM-1 found over Wi-Fi").font(.largeTitle.bold()).foregroundColor(Spyglass.brassLight)
+                Text("Waiting for the FM-1's screen over Wi-Fi…").multilineTextAlignment(.center)
             case .waiting(let name):
                 Text("FM-1 found").font(.largeTitle.bold()).foregroundColor(Spyglass.brassLight)
                 Text("\(name)\(mirror.firmware.map { " · \($0)" } ?? "")").foregroundColor(.secondary)
@@ -131,6 +150,11 @@ struct ContentView: View {
         HStack(spacing: icons ? 14 : 10) {
             Button { bluetooth = true } label: { Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right") }
                 .labelStyle(BarLabel(iconOnly: icons))
+            Button { if mirror.pairAsk { mirror.showPair() } else { wifiBox = true } } label: {
+                Label(mirror.pairAsk ? "Wi-Fi: code" : mirror.overWifi ? "Wi-Fi: on" : "Wi-Fi", systemImage: "wifi")
+            }
+                .labelStyle(BarLabel(iconOnly: icons))
+                .foregroundColor(mirror.overWifi ? WifiLamp.green : nil)
             Menu {
                 Picker("Keys", selection: $mirror.keysChoice) {
                     Text("Auto (the first keyboard)").tag("auto")
@@ -195,7 +219,7 @@ struct ContentView: View {
     private var status: String {
         switch mirror.state {
         case .noFm1: return "No FM-1"
-        case .waiting(let n), .showing(let n): return "FM-1: " + (mirror.firmware ?? n)
+        case .waiting(let n), .showing(let n): return (mirror.wifi != nil ? "Wi-Fi · " : "") + "FM-1: " + (mirror.firmware ?? n)
         }
     }
 }

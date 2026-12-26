@@ -44,7 +44,8 @@ enum Fm1Base {
         return out
     }
 
-    private static func parse(_ m: [UInt8]) -> (UInt8, [UInt8])? {
+    /// A frame's command and body, or nil (not one, or its checksum wrong). WifiWire reads the pairing answers with it.
+    static func parse(_ m: [UInt8]) -> (UInt8, [UInt8])? {
         guard m.count >= 10, m.first == 0xF0, m.last == 0xF7 else { return nil }
         var raw: [UInt8] = []
         raw.reserveCapacity(m.count)

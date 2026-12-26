@@ -16,7 +16,7 @@ targets:
     sources:
       - Sources
       - path: Resources
-        excludes: ["Debug-Info.plist", "Info.plist"]
+        excludes: ["Debug-Info.plist", "Info.plist", "WifiJoin.entitlements"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pfkellogg.fm1-mirror-ios
@@ -30,6 +30,12 @@ targets:
         INFOPLIST_FILE: Resources/Info.plist   # UIFileSharingEnabled (no INFOPLIST_KEY_ for it)
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "FM-1 Big Screen connects to the M-VAVE FM-1 over Bluetooth MIDI to show its screen."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "FM-1 Big Screen talks to the M-VAVE FM-1 over the FM-1's own Wi-Fi network to show its screen and play it."
+        # Joining the FM-1's network from the app's Wi-Fi box needs the Hotspot Configuration capability, which only a
+        # paid Apple Developer account can sign. Off by default, so a free Apple ID still builds the app (then the
+        # FM-1's network is joined in Settings > Wi-Fi). With a paid account: WIFI_JOIN_ENTITLEMENTS: Resources/WifiJoin.entitlements
+        WIFI_JOIN_ENTITLEMENTS: ""
+        CODE_SIGN_ENTITLEMENTS: "$(WIFI_JOIN_ENTITLEMENTS)"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
@@ -41,7 +47,7 @@ targets:
     scheme:
       testTargets:
         - FM1MirrorTests
-  # The sound engines' tests (Sampler, Leslie, the keys' track): pure Swift, no app needed to run them.
+  # The sound engines' tests (Sampler, Leslie, the keys' track) and Wi-Fi's (pairing, datagrams): pure Swift, no app needed to run them.
   FM1MirrorTests:
     type: bundle.unit-test
     platform: iOS
@@ -50,6 +56,9 @@ targets:
       - Sources/SamplerEngine.swift
       - Sources/Leslie.swift
       - Sources/TrackFollow.swift
+      - Sources/WifiStream.swift
+      - Sources/Fm1Base.swift
+      - Sources/Codec.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pfkellogg.fm1-mirror-ios.tests

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Patrick F. Kellogg (AIKellogg). FM-1 Big Screen for iPad and iPhone.
+import AVFoundation
 import CoreGraphics
 import CoreImage
 import CoreMIDI
 import Foundation
 import SwiftUI
+import UIKit
 
 /// The FM-1 over CoreMIDI (USB through a camera adapter or USB-C, or Bluetooth MIDI once paired: both look the same
-/// here), its screen, the sound it says it's playing, and the notes played on its own keys.
+/// here), or over its own Wi-Fi (Fm1Wifi: only while no FM-1 is on USB, USB always wins), its screen, the sound it
+/// says it's playing, and the notes played on its own keys.
 @MainActor
 final class Mirror: ObservableObject {
     enum State: Equatable {
@@ -60,6 +63,26 @@ final class Mirror: ObservableObject {
     private var held: [Int: Int] = [:]          // note -> velocity
     private var lastUp = Date.distantPast
     private var pairTimer: Timer?
+
+    // ---- Wi-Fi
+
+    /// The FM-1 over its own Wi-Fi, while this iPad or iPhone is on its network and no FM-1 is on USB.
+    @Published private(set) var wifi: Fm1Wifi?
+    /// The FM-1 wants this device let in (hold PLAY 2 s, or the code its screen shows); the last code was wrong.
+    @Published private(set) var pairAsk = false
+    @Published private(set) var pairWrong = false
+    /// The pairing box is up (ContentView); "Not now" keeps it down a minute.
+    @Published var pairShown = false
+    /// The FM-1's network, as the person typed it in the Wi-Fi box (saved; iOS joins it again by itself).
+    @AppStorage("wifiName") var wifiName = ""
+    @AppStorage("wifiPassword") var wifiPassword = ""
+    private var pairQuietUntil = Date.distantPast
+    private var pairSaid = false
+    private var wifiHeard = Date.distantPast
+    private var wifiLookedAt = Date.distantPast
+    private let voice = AVSpeechSynthesizer()
+    /// The screen comes over Wi-Fi (the green lamp beside it).
+    var overWifi: Bool { wifi != nil && state != .noFm1 }
 
     init() {
         connect()
@@ -144,6 +167,7 @@ final class Mirror: ObservableObject {
             if Codec.isFm1(Mirror.name(e)) { dst.append(e) }
         }
         bridge.setTargets(dst)
+        if !src.isEmpty && !dst.isEmpty && wifi != nil { closeWifi() }   // plugged in while on Wi-Fi: USB always wins
         followTrack()
         #if DEBUG
         print("scan: \(MIDIGetNumberOfSources()) sources, \(MIDIGetNumberOfDestinations()) destinations; FM-1:",
@@ -161,7 +185,9 @@ final class Mirror: ObservableObject {
         helloCount = 0
         asked = false
         baseOn = false
-        if src.isEmpty || dst.isEmpty {
+        if (src.isEmpty || dst.isEmpty) && wifi != nil {
+            portName = wifiPortName                         // (on Wi-Fi: it says what it has itself)
+        } else if src.isEmpty || dst.isEmpty {
             state = .noFm1
             firmware = nil
             felucca = false
@@ -174,6 +200,7 @@ final class Mirror: ObservableObject {
     }
 
     private func send(_ bytes: [UInt8]) {
+        if destinations.isEmpty { wifi?.send(bytes); return }
         for d in destinations {
             // MIDISendSysex sends from our buffer and moves `data` along as it goes: the buffer (kept in the
             // request's refCon) and the request are freed when it's done, not before.
@@ -196,7 +223,8 @@ final class Mirror: ObservableObject {
     /// Once a second: hello (the first one asks for the whole screen), and the firmware's name once.
     private func tick() {
         if client == 0 { connect(); if client != 0 { scan() } }
-        guard !destinations.isEmpty else { return }
+        if destinations.isEmpty { lookForWifi() }
+        guard !destinations.isEmpty || wifi != nil else { return }
         send(helloCount == 0 ? Codec.helloAll : Codec.hello)
         // Charles Vestal's mirror: asked at 1, 5 and 6 s (clear of the name question); once it answers, kept on
         // every 2 s (it stops after 6).
@@ -217,6 +245,119 @@ final class Mirror: ObservableObject {
     /// The channel the FM-1's selected track listens on, 0-based (Auto-sample plays it): 15 on the Felucca family.
     var selectedTrackChannel: UInt8 { felucca ? 15 : 0 }
     var hasFm1: Bool { state != .noFm1 }
+
+    // ---- Wi-Fi
+
+    /// Every 2 s with no FM-1 on USB: on the FM-1's network, the link opened; off it, closed. An FM-1 that was heard
+    /// and has gone quiet for 6 s (switched off) is gone from the screen, as when unplugged; the link keeps asking.
+    private func lookForWifi() {
+        let now = Date()
+        if wifi != nil && state != .noFm1 && now.timeIntervalSince(wifiHeard) > 6 { wifiGone() }
+        guard now.timeIntervalSince(wifiLookedAt) >= 2 else { return }
+        wifiLookedAt = now
+        let on = Fm1Wifi.onFm1Network()
+        if on && wifi == nil {
+            let link = Fm1Wifi { [weak self] event in
+                Task { @MainActor in self?.wifiEvent(event) }
+            }
+            wifi = link
+            bridge.setWifi(link)
+            helloCount = 0
+            asked = false
+            baseOn = false
+            #if DEBUG
+            print("wifi: on the FM-1's network, link open")
+            #endif
+        } else if !on && wifi != nil {
+            closeWifi()
+        }
+    }
+
+    private var wifiPortName: String { wifiName.isEmpty ? "FM-1 Wi-Fi" : wifiName }
+
+    private func wifiEvent(_ event: Fm1Wifi.Event) {
+        guard wifi != nil else { return }
+        wifiHeard = Date()
+        if state == .noFm1 { state = .waiting(wifiPortName); portName = wifiPortName }
+        switch event {
+        case .screen(let messages):
+            if pairAsk { pairDone() }
+            if !messages.isEmpty { take(Receiver.Parsed(sysex: messages, notes: [])) }
+        case .paired:
+            pairDone()
+            helloCount = 0                                  // (what was sent before was not taken: all again)
+            asked = false
+            baseOn = false
+        case .pairAsk(let wrong):
+            pairAsk = true
+            if wrong { pairWrong = true }
+            if case .showing = state { state = .waiting(portName) }   // (the FM-1 restarted: its screen is gone)
+            if !pairShown && Date() >= pairQuietUntil {
+                pairShown = true
+                if !pairSaid {                              // (said once: no reading needed)
+                    pairSaid = true
+                    say("To connect over Wi-Fi, hold PLAY on the FM-1 for two seconds.")
+                }
+            }
+        }
+    }
+
+    private func pairDone() {
+        pairAsk = false
+        pairWrong = false
+        pairShown = false
+        pairSaid = false
+        pairQuietUntil = .distantPast
+    }
+
+    /// The code typed in the pairing box (four digits), sent; the box comes back if it's asked again after 1.5 s.
+    func sendCode(_ text: String) {
+        pairShown = false
+        guard text.count == 4, let n = Int(text), let wifi else { return }
+        pairWrong = false
+        pairQuietUntil = Date().addingTimeInterval(1.5)
+        wifi.sendCode(n)
+    }
+
+    /// "Not now": the pairing box stays down a minute (the Wi-Fi button brings it back).
+    func pairNotNow() {
+        pairShown = false
+        pairQuietUntil = Date().addingTimeInterval(60)
+    }
+
+    /// The Wi-Fi button while the FM-1 asks: the pairing box again.
+    func showPair() { if pairAsk { pairQuietUntil = .distantPast; pairShown = true } }
+
+    /// The FM-1 switched off (heard no more): gone from the screen, the link kept.
+    private func wifiGone() {
+        pairDone()
+        state = .noFm1
+        firmware = nil
+        felucca = false
+        followTrack()
+        sound = nil
+        redraw()
+    }
+
+    private func closeWifi() {
+        wifi?.close()
+        wifi = nil
+        bridge.setWifi(nil)
+        if destinations.isEmpty { wifiGone() } else { pairDone() }
+        #if DEBUG
+        print("wifi: link closed")
+        #endif
+    }
+
+    /// Said out loud (VoiceOver says it, when it's on).
+    private func say(_ text: String) {
+        if UIAccessibility.isVoiceOverRunning {
+            UIAccessibility.post(notification: .announcement, argument: text)
+            return
+        }
+        voice.stopSpeaking(at: .immediate)
+        voice.speak(AVSpeechUtterance(string: text))
+    }
 
     // ---- what comes in
 
@@ -345,15 +486,19 @@ final class Bridge: @unchecked Sendable {
     private let lock = NSLock()
     private var targets: [MIDIEndpointRef] = []
     private var channel: UInt32 = 0                                   // 0-based: 0 = channel 1
+    /// The FM-1 over Wi-Fi, used while there's none on USB: each message a datagram of its own.
+    private var wifi: Fm1Wifi?
     var outPort = MIDIPortRef()
 
     func setTargets(_ t: [MIDIEndpointRef]) { lock.lock(); targets = t; lock.unlock() }
+    func setWifi(_ w: Fm1Wifi?) { lock.lock(); wifi = w; lock.unlock() }
     func setChannel(_ c: Int) { lock.lock(); channel = UInt32(max(1, min(16, c)) - 1); lock.unlock() }
 
     /// One channel message (note on / off, a control) to the FM-1, as it is (the Sampler's Auto-sample).
     func send(_ m: [UInt8]) {
-        lock.lock(); let t = targets; lock.unlock()
-        guard !t.isEmpty, m.count >= 2, m[0] >= 0x80, m[0] < 0xF0 else { return }
+        lock.lock(); let t = targets, wf = wifi; lock.unlock()
+        guard m.count >= 2, m[0] >= 0x80, m[0] < 0xF0 else { return }
+        if t.isEmpty { wf?.send(Array(m.prefix(m[0] & 0xE0 == 0xC0 ? 2 : 3))); return }
         let word = 0x2000_0000 | UInt32(m[0]) << 16 | UInt32(m[1] & 0x7F) << 8 | UInt32(m.count > 2 ? m[2] & 0x7F : 0)
         var w = word
         var out = MIDIEventList()
@@ -363,13 +508,17 @@ final class Bridge: @unchecked Sendable {
     }
 
     func forward(_ list: UnsafePointer<MIDIEventList>) {
-        lock.lock(); let t = targets, ch = channel; lock.unlock()
-        guard !t.isEmpty else { return }
+        lock.lock(); let t = targets, ch = channel, wf = wifi; lock.unlock()
+        guard !t.isEmpty || wf != nil else { return }
         var words: [UInt32] = []
         Receiver.eachWord(list) { w in
             if w >> 28 == 0x2 { words.append((w & 0xFFF0_FFFF) | (ch << 16)) }   // channel voice: the track's channel
         }
         guard !words.isEmpty else { return }
+        if t.isEmpty, let wf {                                        // over Wi-Fi: plain MIDI, a datagram each
+            for w in words { if let m = WifiWire.bytes(ump: w) { wf.send(m) } }
+            return
+        }
         var i = 0
         while i < words.count {                                       // a packet holds up to 64 words
             let chunk = Array(words[i..<min(i + 60, words.count)])

@@ -41,6 +41,7 @@ Finds the FM-1 every time: if MIDI wasn't ready when the app opened, the app use
 - **Bluetooth:** tap **Bluetooth** and connect the FM-1 (for example *FM1 Community_BLE*) on Apple's Bluetooth MIDI
   page. The FM-1 takes one Bluetooth connection at a time.
 - For the spyglass to see the FM-1's own keys, turn on **KEY OUT** on the FM-1 (SEQ, page 6/8 MIDI TRACK, K4).
+- **Wi-Fi** (test build): a firmware built with Wi-Fi, see *Over Wi-Fi* below.
 - iOS / iPadOS 17 or newer.
 
 ## Using it
@@ -50,6 +51,40 @@ The screen and the spyglass sit side by side (landscape) or one above the other 
 first one there is; **Plays FM-1 track** picks the track selected on the FM-1 (new in 1.2.0), or Track 1, 2, 3 or Drums: on SLOOP that's channel 1, 2, 3 or 10, new in 1.1.0), **Sampler** and **Leslie** (new in 1.2.0), the **look** (Color, Bright color, Yellow on black, White on black, Black on white), **Smooth**
 (4 times bigger with Lanczos and a light sharpening: smooth, crisp letters) and **Spyglass** (shows or hides it). The
 spyglass follows the keyboard and the FM-1's own keys.
+
+## Over Wi-Fi (iPhone and iPad, test build)
+
+**New on the `wifi` branch, not released yet.** No cable and no router: the FM-1 makes its own Wi-Fi network, and the
+iPad or iPhone joins it. It needs a firmware built with Wi-Fi. The first one is **BIG SCREEN CLASSICAL WI-FI 1.0**, a
+test release: [download it here](https://github.com/pfkellogg/fm1-base-wifi/releases/tag/classical-wifi-1.0). It's
+built on fm1-base by Charles Vestal, with the Wi-Fi of Henri David
+([pull request #132](https://github.com/charlesvestal/fm1-base/pull/132)). Built and tested in Apple's simulator (the
+pairing and the datagrams have tests); not yet tried with a real FM-1 on a real iPad or iPhone.
+
+1. Switch the FM-1 on. For a minute, the bottom of its screen shows its network's name (**WI-FI FM1-** and four
+   characters) and an 8-digit **PASSWORD**. Hold PLAY for 2 seconds to show them again.
+2. On the iPad or iPhone, join that network with that password: **Settings › Wi-Fi**, or tap **Wi-Fi** in the app's
+   bar and type them (iOS then asks once to **Join**; see below). iOS may say the network has no internet: that's
+   right, stay on it. The first time, the app asks to find devices on your **local network**: tap **Allow**.
+3. The FM-1 shows **WI-FI: HOLD PLAY** and the app says, big and out loud, **Hold PLAY on the FM-1 for 2 seconds**.
+   Hold PLAY for 2 seconds: this iPad or iPhone is let in (a quick press still plays the music, so a stray device on
+   the network can't take PLAY away mid-set). Until then the FM-1 takes nothing from it. (Or type the code shown
+   under it in the app's box and tap **Connect**.)
+4. A small **green light marked Wi-Fi** beside the FM-1's screen says the screen comes over Wi-Fi. A keyboard plugged
+   into the iPad or iPhone plays the FM-1 over Wi-Fi too.
+
+**A USB cable always wins over Wi-Fi:** plug the FM-1 in and the app moves over to the cable; unplug it and it goes
+back to Wi-Fi. Switched off and on, the FM-1 forgets the devices it let in: iOS joins its network again by itself,
+and the app asks you to hold PLAY again.
+
+Every key release is sent twice, and the FM-1 lets go of every key if the app goes quiet for 3 seconds, so a lost
+message can't leave a note ringing. The FM-1's own sound doesn't come over Wi-Fi, so recording into the Sampler and
+the Leslie still need the USB cable.
+
+**Joining from the app's Wi-Fi box** needs Apple's *Hotspot Configuration* capability, which only a paid Apple
+Developer account can sign. A build made with a free Apple ID (see below) leaves it out: the box then says to join in
+**Settings › Wi-Fi**, and everything else works the same. With a paid account, set `WIFI_JOIN_ENTITLEMENTS:
+Resources/WifiJoin.entitlements` in `project.yml` and run `xcodegen generate` again.
 
 ## Install it yourself, free
 
@@ -72,7 +107,7 @@ With a free Apple ID the app works for **7 days**; then press Run again to renew
     open FM1Mirror.xcodeproj
 
 `project.yml` is the project; `Sources/` the app (SwiftUI, CoreMIDI, AVAudioEngine for the Sampler and the Leslie);
-`Tests/` the sound engines' tests (`xcodebuild test -scheme FM1Mirror -destination 'platform=iOS Simulator,name=iPhone 17'`).
+`Tests/` the sound engines' and Wi-Fi's tests (`xcodebuild test -scheme FM1Mirror -destination 'platform=iOS Simulator,name=iPhone 17'`).
 Test builds open the Sampler at once with `-sampler` (`-sampler-play` starts the steps, `-sampler-tab Steps` picks a section). The simulator can't see USB or Bluetooth MIDI
 devices, so test builds have two demos with a recording of a real FM-1 (Erik37 + Big Screen,
 `Resources/Demo/erik37.syx`): `-demo` plays it straight into the mirror; `-demo-midi` makes a pretend FM-1 and a
