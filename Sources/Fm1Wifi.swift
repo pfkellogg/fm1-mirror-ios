@@ -39,6 +39,16 @@ final class Fm1Wifi: @unchecked Sendable {
     /// Paired (a status 1, or the screen coming), and when the status 1 came.
     private var paired = false
     private var pairedAt = Date.distantPast
+    /// When the FM-1 last sent anything, and the quiet watch: the FM-1 can go silent to one connection while a new one
+    /// is answered at once (seen 2026-12-26), so after 2 s of quiet the screen is asked for, and after 3.2 s a fresh
+    /// connection is made, once until it answers (twice unanswered: the FM-1 is gone, Mirror's 6 s rule).
+    private var heardAt = Date()
+    private var probedAt = Date.distantPast
+    private var swapped = false
+    private var watch: DispatchSourceTimer?
+    /// Releases sent lately (note offs, sustain up), sent again on a fresh connection: one lost while the FM-1 was
+    /// quiet would leave a note sounding.
+    private var released: [(Date, [UInt8])] = []
 
     /// `events` is called on the link's own queue.
     init(events: @escaping @Sendable (Event) -> Void) {
@@ -82,6 +92,13 @@ final class Fm1Wifi: @unchecked Sendable {
             t.resume()
             awake = t
         }
+        if watch == nil {
+            let w = DispatchSource.makeTimerSource(queue: queue)
+            w.schedule(deadline: .now() + 0.5, repeating: 0.5)
+            w.setEventHandler { [weak self] in self?.quietWatch() }
+            w.resume()
+            watch = w
+        }
         raw(Fm1Base.ask(2))                                 // the screen (or, not paired yet, the pairing answer)
     }
 
@@ -93,6 +110,24 @@ final class Fm1Wifi: @unchecked Sendable {
         queue.asyncAfter(deadline: .now() + 1) { [weak self] in
             guard let self, self.open, self.connection == nil else { return }
             self.start()
+        }
+    }
+
+    private func quietWatch() {
+        guard open, paired else { return }
+        let quiet = Date().timeIntervalSince(heardAt)
+        guard quiet > 2, Date().timeIntervalSince(probedAt) > 2 else { return }
+        probedAt = Date()
+        if quiet > 3.2 && !swapped {
+            swapped = true
+            connection?.cancel()
+            connection = nil
+            start()                                         // (asks for the whole screen itself)
+            let now = Date()
+            released.removeAll { now.timeIntervalSince($0.0) > 8 }
+            for (_, m) in released { raw(m) }               // (a release twice is harmless)
+        } else {
+            raw(Fm1Base.ask(2))
         }
     }
 
@@ -112,6 +147,8 @@ final class Fm1Wifi: @unchecked Sendable {
     }
 
     private func take(_ d: [UInt8]) {
+        heardAt = Date()
+        swapped = false
         if let status = WifiWire.pairAnswer(d) {
             if status == 1 {
                 paired = true
@@ -150,6 +187,12 @@ final class Fm1Wifi: @unchecked Sendable {
         guard !m.isEmpty else { return }
         queue.async {
             guard self.open else { return }
+            let pedalUp = m.count >= 3 && m[0] & 0xF0 == 0xB0 && m[1] == 64 && m[2] < 64
+            if (WifiWire.twice(m) && m[0] != 0xF0) || pedalUp {
+                let now = Date()
+                self.released.removeAll { now.timeIntervalSince($0.0) > 8 }
+                self.released.append((now, m))
+            }
             self.raw(m)
             if WifiWire.twice(m) {
                 self.queue.asyncAfter(deadline: .now() + 0.003) { if self.open { self.raw(m) } }
@@ -165,6 +208,8 @@ final class Fm1Wifi: @unchecked Sendable {
             self.open = false
             self.awake?.cancel()
             self.awake = nil
+            self.watch?.cancel()
+            self.watch = nil
             self.connection?.cancel()
             self.connection = nil
         }
