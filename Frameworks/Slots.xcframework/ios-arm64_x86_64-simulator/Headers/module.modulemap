@@ -1,0 +1,4 @@
+module SlotsCore {
+  header "slots.h"
+  export *
+}

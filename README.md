@@ -19,6 +19,27 @@ One app for both iPad and iPhone.
 Xcode (see *Install it yourself, free*). Built and tested in Apple's simulator with a recording of a real FM-1; it
 hasn't been tried with a real FM-1 on a real iPad or iPhone yet, so tell us how it goes (open an issue).
 
+## New in 1.4.0: the Slot Editor
+
+SLOOP keeps four sounds of your own in the FM-1, in four slots: USR1 to USR4 (USR means user). Now you can change them on an iPad or iPhone, with the same code as the Mac, Windows, Linux and Android apps.
+
+<p><img src="docs/slots-ipad.png" alt="The Slot Editor on an iPad" height="420"> <img src="docs/slots-iphone.png" alt="The Slot Editor on an iPhone" height="420"></p>
+
+1. Connect an FM-1 with [SLOOP](https://github.com/isod89/sloop-fm1) by its USB cable. (Not over Bluetooth or Wi-Fi yet.)
+2. Tap **Slots** in the bar (the wave with a plus), then a slot.
+3. Press play and tap effects, as many together as you like. You hear it on the iPad or iPhone at once; nothing is written yet. **Before** and **After** compare.
+4. **Save in USR** puts it in the FM-1 and checks every bit. **Undo** brings back what was there, even another day, on the device that changed it.
+
+- **Places:** Canyon, Cathedral, Taj Mahal, Arena, Small club, Woodstock, Under water, Old radio, Backwards.
+- **Seventeen music styles**, one key plays the rhythm: Reggae, Reggaeton, Salsa, Tango, Bolero, Waltz, Disco, Rap, R&B, Soul, Jazz, Country, Honky-tonk, Rockabilly, Heavy metal, Chamber music, Opera.
+- **Studio Effects and guitars**, with their sliders, and nine knobs.
+- **Put another sound here:** the AIK Grand Piano, the Sitar, eight real birds (a key each), or a sound file of yours. The app makes it fit. They're in the app, no download (who made them: `Resources/SlotSounds/CREDITS.md`).
+- **Record the FM-1:** all its tracks together become one sound in one slot.
+
+**Tested in Apple's simulator only**, iPad and iPhone, with a simulated FM-1: a sound put in, changed, saved, checked and undone. Not tried yet on a real iPad or iPhone, nor recording a real FM-1 there. Save your FM-1's sounds first (a backup), and tell us how it goes (open an issue). Only on the computer for now: *Who plays together?*, *Play it on the FM-1* and the map of the FM-1's memory.
+
+Thanks to isod89 for SLOOP.
+
 ## New in 1.2.0
 
 Three things from the Mac, Windows and Linux app (1.3.69), now on iPad and iPhone too:
@@ -48,7 +69,7 @@ Finds the FM-1 every time: if MIDI wasn't ready when the app opened, the app use
 
 The screen and the spyglass sit side by side (landscape) or one above the other (portrait). The bar has
 **Bluetooth**, **Keys** (a USB keyboard that plays the FM-1 through the iPad or iPhone, Auto takes the
-first one there is; **Plays FM-1 track** picks the track selected on the FM-1 (new in 1.2.0), or Track 1, 2, 3 or Drums: on SLOOP that's channel 1, 2, 3 or 10, new in 1.1.0), **Sampler** and **Leslie** (new in 1.2.0), the **look** (Color, Bright color, Yellow on black, White on black, Black on white), **Smooth**
+first one there is; **Plays FM-1 track** picks the track selected on the FM-1 (new in 1.2.0), or Track 1, 2, 3 or Drums: on SLOOP that's channel 1, 2, 3 or 10, new in 1.1.0), **Sampler**, **Slots** (the Slot Editor, new in 1.4.0) and **Leslie** (new in 1.2.0), the **look** (Color, Bright color, Yellow on black, White on black, Black on white), **Smooth**
 (4 times bigger with Lanczos and a light sharpening: smooth, crisp letters) and **Spyglass** (shows or hides it). The
 spyglass follows the keyboard and the FM-1's own keys.
 
@@ -114,6 +135,11 @@ devices, so test builds have two demos with a recording of a real FM-1 (Erik37 +
 pretend keyboard (virtual MIDI ports) so the whole CoreMIDI path runs, the keyboard bridge too. A look can be set
 from the command line: `-look "Yellow on black"`. `tools/glyphs_to_swift.py` makes
 `Sources/StaffGlyphs.swift` (Noto Music outlines, SIL OFL) from the Android app's StaffGlyphs.java.
+
+The Slot Editor's core is the desktop app's Rust code (`slots/`), already built in `Frameworks/Slots.xcframework`, so
+Xcode needs no Rust. After a change in `slots/`: `tools/build_slots.sh`. In test builds `-demo-midi -slots -slots-walk`
+opens the Slot Editor with the pretend FM-1 and uses it from start to finish, printing each step; add
+`-no-sound-device` if the simulator hangs with your Mac's sound box.
 
 Not yet in this version: Big Knobs and Key Lights (in the desktop and Android apps), the waveform, and installing Big Screen.
 

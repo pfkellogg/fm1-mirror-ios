@@ -1,0 +1,16 @@
+const GUITAR_SLIDERS: [[(&str, &str); 4]; guitar::KINDS] = [
+    [("Fuzz", "The fuzz: how hard the notes are driven"), ("Octavia", "An octave up, folded out of each note"), ("Vibe", "A slow, throbbing swirl"), ("Wah", "A wah that opens with every note")],
+    [("Drive", "The tube amp: how hard it's driven"), ("Sustain", "How long the notes sing"), ("Sing", "A half-open wah: the singing, vocal tone"), ("Echo", "A long echo behind the notes")],
+    [("Crunch", "The amp's bite"), ("Bar", "The whammy bar: notes scoop up to pitch and shimmer"), ("Bite", "The top end's edge"), ("Echo", "A touch of echo")],
+    [("Jangle", "The 12-string: octave strings ringing with each note"), ("Chime", "The bright, chiming top"), ("Squeeze", "The compressor: every note even and ringing"), ("Echo", "A short echo")],
+    [("Dirt", "The amp's raw crunch"), ("Twang", "The twangy top"), ("Bite", "The midrange that cuts through"), ("Room", "A room around the sound")],
+    [("Drive", "The cranked stack"), ("Echoplex", "The tape echo behind the notes"), ("Room", "A room around the sound"), ("Tone", "The guitar's tone knob: dark to bright")],
+    [("Drive", "Just a little hair on the notes"), ("Echo", "The dotted-eighth echo: each note becomes a rhythm"), ("Repeats", "How many times the echo comes back"), ("Room", "A room around the sound")],
+    [("Twang", "The twangy top"), ("Grit", "A small amp just breaking up"), ("Slap", "The short slapback echo"), ("Room", "A room around the sound")],
+    [("Drive", "A small amp pushed into a growl"), ("Warm", "The hollow body's warmth"), ("Slap", "The short slapback echo"), ("Room", "A room around the sound")],
+    [("Drive", "The cranked amp"), ("Woman", "The tone knob rolled back: the woman tone"), ("Sustain", "How long the notes sing"), ("Room", "A room around the sound")],
+    [("Screamer", "The overdrive pedal into a loud amp"), ("Fat", "The fat midrange"), ("Vibratone", "A spinning speaker's swirl"), ("Spring", "Spring reverb")],
+    [("Warmth", "Dark and warm, or bright"), ("Body", "The wooden body's resonance"), ("Pluck", "How fast each plucked note dies away"), ("Hall", "The concert hall")],
+    [("Sting", "The stinging bite of each note"), ("Vibrato", "The finger vibrato that grows on held notes"), ("Lucille", "The midrange voice"), ("Room", "A room around the sound")],
+    [("Crunch", "The loud stack's crunch"), ("Power", "Big, squeezed chords that ring on"), ("Feedback", "Held notes bloom into feedback"), ("Room", "A room around the sound")],
+];

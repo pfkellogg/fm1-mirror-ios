@@ -25,6 +25,8 @@ struct ContentView: View {
     @State private var wifiBox = false
     @State private var sampler = false
     @State private var leslie = false
+    @State private var slots = false
+    @State private var slotsAt = CGRect.zero
     @ObservedObject private var hub = AudioHub.shared
 
     var body: some View {
@@ -50,11 +52,13 @@ struct ContentView: View {
             PairBox().environmentObject(mirror).interactiveDismissDisabled()
         }
         // the Sampler: full screen over the app, so the FM-1's screen never shrinks for it
+        .fullScreenCover(isPresented: $slots) { SlotsView(bridge: mirror.bridge, openedAt: slotsAt) }
         .fullScreenCover(isPresented: $sampler) { SamplerView().environmentObject(mirror) }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true      // a screen to look at: don't dim it
             #if DEBUG
             Demo.start(mirror)
+            if ProcessInfo.processInfo.arguments.contains("-slots") { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { slots = true } }
             if ProcessInfo.processInfo.arguments.contains("-sampler") { sampler = true }   // test builds: open it at once
             #endif
         }
@@ -184,6 +188,10 @@ struct ContentView: View {
             Button { sampler = true } label: { Label("Sampler", systemImage: "square.grid.4x3.fill") }
                 .labelStyle(BarLabel(iconOnly: icons))
                 .accessibilityHint("16 pads, steps, loops, and recording the FM-1, full screen")
+            Button { slots = true } label: { Label("Slots", systemImage: "waveform.path.badge.plus") }
+                .labelStyle(BarLabel(iconOnly: icons))
+                .accessibilityHint("The Slot Editor: change SLOOP's four sample slots, full screen")
+                .background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .global), initial: true) { _, f in slotsAt = f } })
             Button { leslie = true } label: { Label(hub.leslieOn ? "Leslie on" : "Leslie", systemImage: "fan.fill") }
                 .labelStyle(BarLabel(iconOnly: icons))
                 .foregroundColor(hub.leslieOn ? .orange : nil)

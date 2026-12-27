@@ -114,6 +114,7 @@ final class Mirror: ObservableObject {
             }
             let parsed = fromKeys ? Receiver.notes(list) : receiver.parse(list)
             if parsed.sysex.isEmpty && parsed.notes.isEmpty { return }
+            if !fromKeys { for m in parsed.sysex { SlotsEngine.take(m) } }   // the Slot Editor's answers, while it's open
             Task { @MainActor [weak self] in self?.take(parsed) }
         }
     }
@@ -134,6 +135,15 @@ final class Mirror: ObservableObject {
             }
         }
         return [device, entity, endpoint].filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// This port is a Bluetooth one (too slow for the Slot Editor: a slot would take minutes).
+    private static func overBluetooth(_ e: MIDIEndpointRef) -> Bool {
+        var ent = MIDIEntityRef(), dev = MIDIDeviceRef()
+        var s: Unmanaged<CFString>?
+        guard MIDIEndpointGetEntity(e, &ent) == noErr, MIDIEntityGetDevice(ent, &dev) == noErr,
+              MIDIObjectGetStringProperty(dev, kMIDIPropertyDriverOwner, &s) == noErr, let v = s?.takeRetainedValue() else { return false }
+        return (v as String).localizedCaseInsensitiveContains("bluetooth")
     }
 
     /// Which source a message came from (MIDIPortConnectSource's refCon).
@@ -166,7 +176,7 @@ final class Mirror: ObservableObject {
             let e = MIDIGetDestination(i)
             if Codec.isFm1(Mirror.name(e)) { dst.append(e) }
         }
-        bridge.setTargets(dst)
+        bridge.setTargets(dst, cable: !dst.isEmpty && !dst.contains(where: Mirror.overBluetooth))
         if !src.isEmpty && !dst.isEmpty && wifi != nil { closeWifi() }   // plugged in while on Wi-Fi: USB always wins
         followTrack()
         #if DEBUG
@@ -201,7 +211,12 @@ final class Mirror: ObservableObject {
 
     private func send(_ bytes: [UInt8]) {
         if destinations.isEmpty { wifi?.send(bytes); return }
-        for d in destinations {
+        Mirror.sysex(bytes, to: destinations)
+    }
+
+    /// A SysEx message to each of these ports.
+    nonisolated static func sysex(_ bytes: [UInt8], to targets: [MIDIEndpointRef]) {
+        for d in targets {
             // MIDISendSysex sends from our buffer and moves `data` along as it goes: the buffer (kept in the
             // request's refCon) and the request are freed when it's done, not before.
             let data = UnsafeMutablePointer<UInt8>.allocate(capacity: bytes.count)
@@ -490,7 +505,26 @@ final class Bridge: @unchecked Sendable {
     private var wifi: Fm1Wifi?
     var outPort = MIDIPortRef()
 
-    func setTargets(_ t: [MIDIEndpointRef]) { lock.lock(); targets = t; lock.unlock() }
+    private var cable = false
+    func setTargets(_ t: [MIDIEndpointRef], cable c: Bool) { lock.lock(); targets = t; cable = c; lock.unlock() }
+    /// An FM-1 is on its USB cable (not Bluetooth, not Wi-Fi).
+    var byCable: Bool { lock.lock(); defer { lock.unlock() }; return cable }
+    /// A SysEx message to the FM-1 on the cable (the Slot Editor's).
+    func sysex(_ m: [UInt8]) {
+        lock.lock(); let t = cable ? targets : []; lock.unlock()
+        // as packets, at the cable's own speed: MIDISendSysex holds back to an old MIDI plug's (a slot took half a
+        // minute). The editor waits for the FM-1's answer to each, so it's never sent more than it can take.
+        let room = m.count + 1024
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: room, alignment: 8)
+        defer { raw.deallocate() }
+        let list = raw.assumingMemoryBound(to: MIDIPacketList.self)
+        var packet = MIDIPacketListInit(list)
+        for at in stride(from: 0, to: m.count, by: 240) {
+            let part = Array(m[at..<min(at + 240, m.count)])
+            packet = MIDIPacketListAdd(list, room, packet, 0, part.count, part)
+        }
+        for d in t { MIDISend(outPort, d, list) }
+    }
     func setWifi(_ w: Fm1Wifi?) { lock.lock(); wifi = w; lock.unlock() }
     func setChannel(_ c: Int) { lock.lock(); channel = UInt32(max(1, min(16, c)) - 1); lock.unlock() }
 

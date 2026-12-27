@@ -1,0 +1,6 @@
+[package]
+name = "cpal"
+version = "0.15.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "The few cpal calls the Slot Editor's core makes, with Android's AudioTrack and AudioRecord (Slots.java) behind them"

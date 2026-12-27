@@ -1,0 +1,6 @@
+[package]
+name = "dirs"
+version = "5.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Stands in for the desktop's dirs: on Android the folder comes from Java (nStart)"

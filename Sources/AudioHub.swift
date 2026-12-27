@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Patrick F. Kellogg (AIKellogg). FM-1 Big Screen for iPad and iPhone.
 import AVFoundation
 import os
+import SlotsCore
 
 /// What the sound's threads share with the screen and CoreMIDI, under one lock: the Sampler (while it's open), the
 /// Leslie (while it's on), the recording of the FM-1's USB sound, and the pipe that carries the Leslie's sound from
@@ -30,6 +31,11 @@ final class AudioCore: @unchecked Sendable {
     var recR: [Float] = []
     var recRate: Float { inRate }
 
+    // ---- the Slot Editor (while it's open): what it plays, and the FM-1's sound for its recording
+    var slots = false
+    private var slotMono = [Float](repeating: 0, count: 8192)
+    private var slotIn = [Float](repeating: 0, count: 8192)
+
     // ---- the Leslie
     var cabinet: LeslieCabinet?
     var leslie = LeslieSettings()
@@ -42,6 +48,7 @@ final class AudioCore: @unchecked Sendable {
     func setRates(input: Float?, output: Float) {
         locked {
             outRate = output
+            slots_rate(UInt32(output))
             hearing = input != nil
             if let input { inRate = input }
             ringFrames = Int(inRate * 0.25) + 8
@@ -112,6 +119,10 @@ final class AudioCore: @unchecked Sendable {
                     written += 1
                 }
             }
+            if slots && frames <= slotIn.count {
+                for i in 0..<frames { slotIn[i] = (d0[i * step] + d1[i * step]) * 0.5 }
+                slots_push(slotIn, frames)
+            }
             inPeak = max(inPeak, pk) * 0.9
             if let c = cabinet {
                 hornNow = c.speeds.horn
@@ -130,6 +141,9 @@ final class AudioCore: @unchecked Sendable {
             } else {
                 outL.update(repeating: 0, count: frames)
                 outR.update(repeating: 0, count: frames)
+            }
+            if slots && frames <= slotMono.count && slots_pull(&slotMono, frames) {
+                for i in 0..<frames { outL[i] += slotMono[i]; outR[i] += slotMono[i] }
             }
             guard cabinet != nil, ringFrames > 0 else { return }
             // read at the FM-1's rate (linear), ~10 ms in hand so the two clocks' drift never runs it dry
@@ -172,6 +186,9 @@ final class AudioHub: ObservableObject {
     @Published private(set) var running = false
 
     private var engine: AVAudioEngine?
+    #if DEBUG
+    nonisolated(unsafe) static var loudest: Float = 0
+    #endif
     private var wantOutput = false
     private var wantInput = false
     private var built: (output: Bool, input: Bool) = (false, false)
@@ -235,12 +252,24 @@ final class AudioHub: ObservableObject {
                 }
             }
         }
-        if !useInput {
+        #if DEBUG
+        let device = !ProcessInfo.processInfo.arguments.contains("-no-sound-device")
+        #else
+        let device = true
+        #endif
+        if !useInput && device {
             try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try? session.setActive(true)
         }
         let e = AVAudioEngine()
-        let outRate = e.outputNode.outputFormat(forBus: 0).sampleRate
+        var outRate = 0.0
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-no-sound-device") {
+            outRate = 48000
+            try? e.enableManualRenderingMode(.offline, format: AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!, maximumFrameCount: 1024)
+        }
+        #endif
+        if outRate == 0 { outRate = e.outputNode.outputFormat(forBus: 0).sampleRate }
         let rate = outRate > 0 ? outRate : session.sampleRate
         guard let fmt = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2) else { return }
         let core = self.core
@@ -270,6 +299,22 @@ final class AudioHub: ObservableObject {
             }
         }
         core.setRates(input: inRate, output: Float(rate))
+        #if DEBUG
+        // -no-sound-device: the same engine, rendered by a timer instead of a device (Apple's simulator hangs with some
+        // of a Mac's sound boxes), and how loud it was
+        if ProcessInfo.processInfo.arguments.contains("-no-sound-device") {
+            try? e.start()
+            guard let b = AVAudioPCMBuffer(pcmFormat: e.manualRenderingFormat, frameCapacity: 1024) else { return }
+            engine = e
+            running = true
+            built = (true, false)
+            Timer.scheduledTimer(withTimeInterval: 1024 / rate, repeats: true) { t in
+                guard e.isRunning, (try? e.renderOffline(1024, to: b)) == .success, let x = b.floatChannelData?[0] else { t.invalidate(); return }
+                for i in 0..<Int(b.frameLength) { AudioHub.loudest = max(AudioHub.loudest, abs(x[i])) }
+            }
+            return
+        }
+        #endif
         do {
             e.prepare()
             try e.start()
@@ -294,8 +339,18 @@ final class AudioHub: ObservableObject {
     private(set) var samplerListens = false
     @Published private(set) var leslieOn = false
 
+    /// The Slot Editor is open (it plays), and records the FM-1.
+    private var slotsOpen = false
+    private var slotsListens = false
+    func slots(open: Bool, listens: Bool) async {
+        slotsOpen = open
+        slotsListens = open && listens
+        core.locked { core.slots = open }
+        await update()
+    }
+
     private func update() async {
-        await need(output: samplerOpen || leslieOn, input: leslieOn || samplerListens)
+        await need(output: samplerOpen || leslieOn || slotsOpen, input: leslieOn || samplerListens || slotsListens)
     }
 
     func sampler(open: Bool, listens: Bool) async {

@@ -3,3 +3,5 @@ build/
 *.xcworkspace/xcuserdata/
 DerivedData/
 FM1Mirror.xcodeproj/
+slots/target/
+slots/Cargo.lock.bak

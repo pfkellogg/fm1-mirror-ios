@@ -7,8 +7,8 @@ settings:
   base:
     DEVELOPMENT_TEAM: APAU384J52
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.3.1"
-    CURRENT_PROJECT_VERSION: "6"
+    MARKETING_VERSION: "1.4.0"
+    CURRENT_PROJECT_VERSION: "7"
 targets:
   FM1Mirror:
     type: application
@@ -17,6 +17,9 @@ targets:
       - Sources
       - path: Resources
         excludes: ["Debug-Info.plist", "Info.plist", "WifiJoin.entitlements"]
+    dependencies:
+      - framework: Frameworks/Slots.xcframework   # the Slot Editor's core (slots/, tools/build_slots.sh)
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pfkellogg.fm1-mirror-ios
